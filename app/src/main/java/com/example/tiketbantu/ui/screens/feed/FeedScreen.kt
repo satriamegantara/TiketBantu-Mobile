@@ -126,19 +126,19 @@ fun FeedScreen(
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val canLoadMore by viewModel.canLoadMore.collectAsState()
 
-    val ticketRepository = koinInject<TicketRepository>()
-    val commentRepository = koinInject<CommentRepository>()
-    val authRepository = koinInject<AuthRepository>()
-    val scope = rememberCoroutineScope()
-    val snackbarHostState = remember { SnackbarHostState() }
-    var pendingClaimTicketId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val ticketRepository = koinInject<TicketRepository>() // repository untuk tiket
+    val commentRepository = koinInject<CommentRepository>() // repository untuk komentar
+    val authRepository = koinInject<AuthRepository>() // repository untuk auth
+    val scope = rememberCoroutineScope() // scope untuk coroutine
+    val snackbarHostState = remember { SnackbarHostState() } // state untuk snackbar
+    var pendingClaimTicketId by rememberSaveable { mutableStateOf<Long?>(null) } // state untuk menyimpan id tiket yang akan diklaim
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
-                is FeedEvent.ShowMessage -> {
-                    snackbarHostState.currentSnackbarData?.dismiss()
-                    snackbarHostState.showSnackbar(event.message)
+                is FeedEvent.ShowMessage -> { //jika ada event show message
+                    snackbarHostState.currentSnackbarData?.dismiss() //dismiss snackbar sebelum show snackbar baru
+                    snackbarHostState.showSnackbar(event.message) //show snackbar baru
                 }
             }
         }
@@ -206,7 +206,11 @@ fun FeedScreen(
                     val idToClaim = claimId
                     pendingClaimTicketId = null
                     scope.launch {
-                        ticketRepository.updateTicketStatus(idToClaim, TicketStatus.DIPROSES, agentId = DemoSession.userId)
+                        ticketRepository.updateTicketStatus(
+                            idToClaim,
+                            TicketStatus.DIPROSES,
+                            agentId = DemoSession.userId
+                        )
                         snackbarHostState.currentSnackbarData?.dismiss()
                         snackbarHostState.showSnackbar("Tiket ${ticketCode(idToClaim)} berhasil diklaim — status kini Diproses")
                     }
@@ -269,194 +273,209 @@ fun FeedContent(
         feedContent = {
             PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
                 LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 140.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
-        ) {
-            item(key = "header") {
-                UserGreetingHeader(userName = userName, role = role, onAvatarClick = onProfileClick)
-            }
-
-            // Search Bar + Filter Trigger Button
-            item(key = "search_and_filter") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 140.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
-                    AppInput(
-                        value = searchInput,
-                        onValueChange = onSearchChange,
-                        placeholder = "Cari aduan fasilitas, lab, kelas...",
-                        modifier = Modifier.weight(1f),
-                        leadingIcon = { Icon(Icons.Default.Search, null, tint = InkMuted) },
-                        trailingIcon = {
-                            if (searchInput.isNotEmpty()) {
-                                IconButton(onClick = { onSearchChange("") }) {
-                                    Icon(Icons.Default.Clear, "Hapus pencarian", tint = InkMuted)
+                    item(key = "header") {
+                        UserGreetingHeader(userName = userName, role = role, onAvatarClick = onProfileClick)
+                    }
+
+                    // Search Bar + Filter Trigger Button
+                    item(key = "search_and_filter") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            AppInput(
+                                value = searchInput,
+                                onValueChange = onSearchChange,
+                                placeholder = "Cari aduan fasilitas, lab, kelas...",
+                                modifier = Modifier.weight(1f),
+                                leadingIcon = { Icon(Icons.Default.Search, null, tint = InkMuted) },
+                                trailingIcon = {
+                                    if (searchInput.isNotEmpty()) {
+                                        IconButton(onClick = { onSearchChange("") }) {
+                                            Icon(Icons.Default.Clear, "Hapus pencarian", tint = InkMuted)
+                                        }
+                                    }
+                                }
+                            )
+
+                            // Compact Filter Trigger Button
+                            Surface(
+                                onClick = { showFilterBottomSheet = true },
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (activeFilterCount > 0) BrandIndigoSoft else Color.White,
+                                border = BorderStroke(1.dp, if (activeFilterCount > 0) BrandIndigo else Hairline),
+                                shadowElevation = 1.dp,
+                                modifier = Modifier.size(52.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Outlined.Tune,
+                                        contentDescription = "Filter",
+                                        tint = if (activeFilterCount > 0) BrandIndigo else InkMuted,
+                                        modifier = Modifier.size(22.dp)
+                                    )
                                 }
                             }
                         }
-                    )
-
-                    // Compact Filter Trigger Button
-                    Surface(
-                        onClick = { showFilterBottomSheet = true },
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (activeFilterCount > 0) BrandIndigoSoft else Color.White,
-                        border = BorderStroke(1.dp, if (activeFilterCount > 0) BrandIndigo else Hairline),
-                        shadowElevation = 1.dp,
-                        modifier = Modifier.size(52.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                Icons.Outlined.Tune,
-                                contentDescription = "Filter",
-                                tint = if (activeFilterCount > 0) BrandIndigo else InkMuted,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
                     }
-                }
-            }
 
-            // Compact Single Active Filter Indicator
-            if (activeFilterCount > 0) {
-                item(key = "active_filter_indicator") {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            onClick = { showFilterBottomSheet = true },
-                            shape = RoundedCornerShape(50),
-                            color = BrandIndigoSoft,
-                            border = BorderStroke(1.dp, BrandIndigo.copy(alpha = 0.3f))
-                        ) {
+                    // Compact Single Active Filter Indicator
+                    if (activeFilterCount > 0) {
+                        item(key = "active_filter_indicator") {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Outlined.Tune, contentDescription = null, tint = BrandIndigo, modifier = Modifier.size(14.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = "Filter · $activeFilterCount aktif",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = BrandIndigo
-                                )
+                                Surface(
+                                    onClick = { showFilterBottomSheet = true },
+                                    shape = RoundedCornerShape(50),
+                                    color = BrandIndigoSoft,
+                                    border = BorderStroke(1.dp, BrandIndigo.copy(alpha = 0.3f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.Tune,
+                                            contentDescription = null,
+                                            tint = BrandIndigo,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = "Filter · $activeFilterCount aktif",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = BrandIndigo
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                TextButton(
+                                    onClick = onResetFilters,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        "Reset",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = DangerRed
+                                    )
+                                }
                             }
                         }
-                        Spacer(Modifier.width(8.dp))
-                        TextButton(
-                            onClick = onResetFilters,
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            Text("Reset", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = DangerRed)
-                        }
                     }
-                }
-            }
 
-            item(key = "summary") {
-                HeroSummaryCard(
-                    openCount = active.size,
-                    affectedCount = affected,
-                    doneCount = done,
-                    modifier = Modifier.padding(horizontal = 20.dp)
-                )
-            }
-
-            item(key = "feed-title") {
-                SectionTitle(
-                    title = "Feed Aduan Terkini",
-                    icon = Icons.Outlined.RssFeed,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp)
-                )
-            }
-
-            when (feedState) {
-                UiState.Idle, UiState.Loading -> items(3) {
-                    TicketCardSkeleton(Modifier.padding(horizontal = 20.dp))
-                }
-
-                is UiState.Error -> item(key = "error") {
-                    EmptyState(
-                        title = "Gagal memuat feed",
-                        message = feedState.message,
-                        actionLabel = "Coba Lagi",
-                        onAction = onRetry
-                    )
-                }
-
-                is UiState.Success -> {
-                    if (tickets.isEmpty()) {
-                        item(key = "empty") {
-                            EmptyState(
-                                title = "Belum ada aduan",
-                                message = if (searchInput.isNotBlank() || filter.status != null || filter.categoryId != null)
-                                    "Tidak ada aduan yang cocok dengan pencarian atau filter."
-                                else "Jadilah yang pertama melaporkan kendala fasilitas kampus."
-                            )
-                        }
-                    }
-                    items(active, key = { "t-${it.id}" }) { ticket ->
-                        TicketCard(
-                            ticket = ticket,
-                            onClick = { onTicketClick(ticket.id) },
-                            onToggleSupport = { onToggleSupport(ticket.id) },
-                            role = role,
-                            onClaimClick = if (role == AppRole.AGEN) { { onClaim(ticket.id) } } else null,
-                            commentCount = commentCountOf(ticket.id),
+                    item(key = "summary") {
+                        HeroSummaryCard(
+                            openCount = active.size,
+                            affectedCount = affected,
+                            doneCount = done,
                             modifier = Modifier.padding(horizontal = 20.dp)
                         )
                     }
-                    if (finished.isNotEmpty()) {
-                        item(key = "finished-title") {
-                            Text(
-                                "Aduan Selesai & Ditutup",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = InkSoft,
-                                modifier = Modifier.padding(start = 20.dp, top = 8.dp)
-                            )
-                        }
-                        items(finished, key = { "t-${it.id}" }) { ticket ->
-                            TicketCard(
-                                ticket = ticket,
-                                onClick = { onTicketClick(ticket.id) },
-                                onToggleSupport = { onToggleSupport(ticket.id) },
-                                role = role,
-                                commentCount = commentCountOf(ticket.id),
-                                modifier = Modifier.padding(horizontal = 20.dp)
-                            )
-                        }
+
+                    item(key = "feed-title") {
+                        SectionTitle(
+                            title = "Feed Aduan Terkini",
+                            icon = Icons.Outlined.RssFeed,
+                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp)
+                        )
                     }
-                    if (canLoadMore) {
-                        item(key = "more") {
-                            Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(Modifier.size(24.dp), color = BrandIndigo, strokeWidth = 2.dp)
+
+                    when (feedState) {
+                        UiState.Idle, UiState.Loading -> items(3) {
+                            TicketCardSkeleton(Modifier.padding(horizontal = 20.dp))
+                        }
+
+                        is UiState.Error -> item(key = "error") {
+                            EmptyState(
+                                title = "Gagal memuat feed",
+                                message = feedState.message,
+                                actionLabel = "Coba Lagi",
+                                onAction = onRetry
+                            )
+                        }
+
+                        is UiState.Success -> {
+                            if (tickets.isEmpty()) {
+                                item(key = "empty") {
+                                    EmptyState(
+                                        title = "Belum ada aduan",
+                                        message = if (searchInput.isNotBlank() || filter.status != null || filter.categoryId != null)
+                                            "Tidak ada aduan yang cocok dengan pencarian atau filter."
+                                        else "Jadilah yang pertama melaporkan kendala fasilitas kampus."
+                                    )
+                                }
+                            }
+                            items(active, key = { "t-${it.id}" }) { ticket ->
+                                TicketCard(
+                                    ticket = ticket,
+                                    onClick = { onTicketClick(ticket.id) },
+                                    onToggleSupport = { onToggleSupport(ticket.id) },
+                                    role = role,
+                                    onClaimClick = if (role == AppRole.AGEN) {
+                                        { onClaim(ticket.id) }
+                                    } else null,
+                                    commentCount = commentCountOf(ticket.id),
+                                    modifier = Modifier.padding(horizontal = 20.dp)
+                                )
+                            }
+                            if (finished.isNotEmpty()) {
+                                item(key = "finished-title") {
+                                    Text(
+                                        "Aduan Selesai & Ditutup",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = InkSoft,
+                                        modifier = Modifier.padding(start = 20.dp, top = 8.dp)
+                                    )
+                                }
+                                items(finished, key = { "t-${it.id}" }) { ticket ->
+                                    TicketCard(
+                                        ticket = ticket,
+                                        onClick = { onTicketClick(ticket.id) },
+                                        onToggleSupport = { onToggleSupport(ticket.id) },
+                                        role = role,
+                                        commentCount = commentCountOf(ticket.id),
+                                        modifier = Modifier.padding(horizontal = 20.dp)
+                                    )
+                                }
+                            }
+                            if (canLoadMore) {
+                                item(key = "more") {
+                                    Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
+                                        CircularProgressIndicator(
+                                            Modifier.size(24.dp),
+                                            color = BrandIndigo,
+                                            strokeWidth = 2.dp
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
-        }
-    }
-},
-sidebarContent = {
-    FeedSidebar(
-        totalTickets = tickets.size,
-        baruCount = tickets.count { it.status == TicketStatus.BARU },
-        diprosesCount = tickets.count { it.status == TicketStatus.DIPROSES },
-        selesaiCount = tickets.count { it.status == TicketStatus.SELESAI }
+        },
+        sidebarContent = {
+            FeedSidebar(
+                totalTickets = tickets.size,
+                baruCount = tickets.count { it.status == TicketStatus.BARU },
+                diprosesCount = tickets.count { it.status == TicketStatus.DIPROSES },
+                selesaiCount = tickets.count { it.status == TicketStatus.SELESAI }
+            )
+        },
+        modifier = modifier
     )
-},
-modifier = modifier
-)
 
     if (showFilterBottomSheet) {
         FilterBottomSheet(
@@ -530,7 +549,12 @@ private fun FilterBottomSheet(
                         )
                     }
                     IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.Clear, contentDescription = "Tutup", tint = InkMuted, modifier = Modifier.size(20.dp))
+                        Icon(
+                            Icons.Default.Clear,
+                            contentDescription = "Tutup",
+                            tint = InkMuted,
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                 }
             }
@@ -720,7 +744,12 @@ fun EmptyState(
             Text(message, style = MaterialTheme.typography.bodySmall, color = InkSoft, textAlign = TextAlign.Center)
             if (actionLabel != null) {
                 Spacer(Modifier.size(12.dp))
-                GradientButton(text = actionLabel, onClick = onAction, height = 44.dp, modifier = Modifier.fillMaxWidth())
+                GradientButton(
+                    text = actionLabel,
+                    onClick = onAction,
+                    height = 44.dp,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }
